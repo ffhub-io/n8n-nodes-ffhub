@@ -8,6 +8,10 @@ import type {
 } from 'n8n-workflow';
 import { NodeApiError } from 'n8n-workflow';
 
+// Sent on every request so FFHub can tell this node apart from n8n's generic
+// HTTP Request node (which sends "n8n"). Bump together with package.json.
+const USER_AGENT = 'n8n-nodes-ffhub/0.2.0';
+
 export class FFHub implements INodeType {
   description: INodeTypeDescription = {
     displayName: 'FFHub',
@@ -228,6 +232,7 @@ export class FFHub implements INodeType {
                 webhook: options.webhook || undefined,
                 with_metadata: options.withMetadata || false,
               },
+              headers: { 'User-Agent': USER_AGENT },
               json: true,
             },
           );
@@ -241,6 +246,7 @@ export class FFHub implements INodeType {
             {
               method: 'GET' as IHttpRequestMethods,
               url: `${baseUrl}/tasks/${taskId}`,
+              headers: { 'User-Agent': USER_AGENT },
               json: true,
             },
           );
@@ -260,6 +266,7 @@ export class FFHub implements INodeType {
               {
                 method: 'GET' as IHttpRequestMethods,
                 url: `${baseUrl}/tasks/${taskId}`,
+                headers: { 'User-Agent': USER_AGENT },
                 json: true,
               },
             );
@@ -303,6 +310,7 @@ export class FFHub implements INodeType {
               method: 'GET' as IHttpRequestMethods,
               url: `${baseUrl}/tasks`,
               qs: queryParams,
+              headers: { 'User-Agent': USER_AGENT },
               json: true,
             },
           );
