@@ -10,7 +10,7 @@ import { NodeApiError } from 'n8n-workflow';
 
 // Sent on every request so FFHub can tell this node apart from n8n's generic
 // HTTP Request node (which sends "n8n"). Bump together with package.json.
-const USER_AGENT = 'n8n-nodes-ffhub/0.2.0';
+const USER_AGENT = 'n8n-nodes-ffhub/0.2.1';
 
 export class FFHub implements INodeType {
   description: INodeTypeDescription = {
