@@ -1,4 +1,6 @@
-# n8n-nodes-ffhub
+# @ffhub/n8n-nodes-ffhub
+
+> npm 包名：**`@ffhub/n8n-nodes-ffhub`**（带 scope，在 n8n 里要原样输入）
 
 [English](README.md) | 中文
 
@@ -12,6 +14,14 @@
 
 参考 n8n 社区节点的 [安装指南](https://docs.n8n.io/integrations/community-nodes/installation/)。
 
+在 n8n 里进入 **Settings → Community Nodes → Install**，填写完整的带 scope 包名：
+
+```
+@ffhub/n8n-nodes-ffhub
+```
+
+也可以手动安装：
+
 ```bash
 npm install @ffhub/n8n-nodes-ffhub
 ```
@@ -24,6 +34,43 @@ npm install @ffhub/n8n-nodes-ffhub
 | **Get Task** | 获取任务状态和结果 |
 | **List Tasks** | 列出所有任务，支持筛选 |
 | **Wait for Completion** | 轮询等待任务完成或失败 |
+
+### Create Task 的 Options
+
+**Create Task** 下有一个 **Options** 折叠项（点 *Add Option* 展开），包含两个选项：
+
+| 选项 | 请求字段 | 说明 |
+|------|----------|------|
+| **Webhook URL** | `webhook` | 任务结束后回调的地址。这是唯一能免掉轮询的方式。 |
+| **Include Metadata** | `with_metadata` | 输出文件带上 ffprobe 元信息 |
+
+#### 回调请求体
+
+任务进入终态后，FFHub 会向你填的 Webhook URL 发一个 `POST`，JSON 正文如下。
+注意业务字段都在 `data` 里，**不在顶层**：
+
+```json
+{
+  "event_id": "01J8X...",
+  "type": "task.succeeded",
+  "created_at": "2026-01-01T12:00:05Z",
+  "data": {
+    "task_id": "01J8X...",
+    "status": "succeeded",
+    "progress": 100,
+    "outputs": [
+      { "url": "https://storage.ffhub.io/...", "filename": "output.mp4", "size": 1048576 }
+    ],
+    "error": "",
+    "created_at": "2026-01-01T12:00:00Z",
+    "finished_at": "2026-01-01T12:00:05Z"
+  }
+}
+```
+
+- `type` 只有 `task.succeeded` 和 `task.failed` 两种
+- 失败时失败原因在 `data.error`，`data.outputs` 是 `[]`
+- 在 n8n 里取输出地址的表达式形如 `{{ $json.body.data.outputs[0].url }}`
 
 ## 认证配置
 
@@ -66,9 +113,24 @@ ffmpeg -i https://example.com/video.mp4 -ss 00:00:05 -vframes 1 thumbnail.jpg
 
 ### 典型工作流
 
+#### A. 轮询（单个工作流）
+
 1. **Create Task** - 提交 FFmpeg 命令
 2. **Wait for Completion** - 等待任务完成
 3. **使用输出** - 输出中包含处理后文件的 URL
+
+轮询期间工作流一直占着执行不放，适合耗时短的任务。
+
+#### B. Webhook 回调（免轮询）
+
+耗时长的任务建议拆成两个工作流，谁都不用干等：
+
+1. 工作流 B：加一个 n8n 自带的 **Webhook** 节点（方法选 `POST`），复制它的 Production URL
+2. 工作流 A：**FFHub → Create Task**，把 *Options → Webhook URL* 填成上面这个地址，提交完就结束
+3. FFHub 回调时工作流 B 被触发：按 `{{ $json.body.type }}`
+   （`task.succeeded` / `task.failed`）分支，输出文件在 `{{ $json.body.data.outputs }}`
+
+注意 n8n 的 Webhook 地址必须是公网能访问到的。
 
 ## 兼容性
 
@@ -77,7 +139,8 @@ ffmpeg -i https://example.com/video.mp4 -ss 00:00:05 -vframes 1 thumbnail.jpg
 
 ## 相关资源
 
-- [FFHub 文档](https://docs.ffhub.io)
+- [FFHub 文档](https://ffhub.io/docs)
+- [FFHub n8n 集成指南](https://ffhub.io/docs/n8n-integration)
 - [n8n 社区节点](https://docs.n8n.io/integrations/community-nodes/)
 
 ## 许可证

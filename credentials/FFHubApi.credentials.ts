@@ -8,7 +8,7 @@ import type {
 export class FFHubApi implements ICredentialType {
   name = 'ffhubApi';
   displayName = 'FFHub API';
-  documentationUrl = 'https://docs.ffhub.io/api';
+  documentationUrl = 'https://ffhub.io/docs/n8n-integration';
 
   properties: INodeProperties[] = [
     {
