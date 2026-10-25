@@ -1,6 +1,6 @@
 {
   "name": "@ffhub/n8n-nodes-ffhub",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "n8n node for FFHub - Cloud FFmpeg transcoding service",
   "keywords": [
     "n8n-community-node-package",
