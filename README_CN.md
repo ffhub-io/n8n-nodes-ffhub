@@ -14,7 +14,7 @@
 
 参考 n8n 社区节点的 [安装指南](https://docs.n8n.io/integrations/community-nodes/installation/)。
 
-在 n8n 里进入 **Settings → Community Nodes → Install**，填写完整的带 scope 包名：
+在自托管 n8n 里进入 **Settings → Community Nodes → Install**，填写完整的带 scope 包名：
 
 ```
 @ffhub/n8n-nodes-ffhub
@@ -25,6 +25,14 @@
 ```bash
 npm install @ffhub/n8n-nodes-ffhub
 ```
+
+## 跑通第一个工作流
+
+1. 从[图片与配音合成视频教程](https://ffhub.io/zh/blog/n8n-ai-image-audio-to-video-ffmpeg)复制工作流 JSON，粘贴到自托管 n8n 的画布上。模板已填好示例素材地址。
+2. 用 [FFHub API Key](https://ffhub.io/zh/dashboard/api-keys) 创建 **FFHub API** 凭证，在 **FFHub Create Task** 和 **FFHub Wait for Completion** 两个节点里选中它。
+3. 运行工作流，打开 **Download Output MP4** 节点，从二进制输出下载竖屏视频。渲染失败时，**Stop and Error** 会显示任务的错误信息。
+
+在 **n8n Cloud** 上，可以用内置的 **HTTP Request** 节点提交任务、轮询结果。[集成指南](https://ffhub.io/zh/docs/n8n-integration)列出了接口和鉴权方式。
 
 ## 支持的操作
 

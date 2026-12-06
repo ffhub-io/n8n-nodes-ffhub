@@ -2,7 +2,7 @@
 
 > npm package name: **`@ffhub/n8n-nodes-ffhub`** (scoped — enter it exactly like this in n8n)
 
-English | [中文](README_CN.md)
+English | [中文](https://github.com/ffhub-io/n8n-nodes-ffhub/blob/main/README_CN.md)
 
 This is an n8n community node for [FFHub](https://ffhub.io) - a cloud-based FFmpeg transcoding service.
 
@@ -14,7 +14,7 @@ This is an n8n community node for [FFHub](https://ffhub.io) - a cloud-based FFmp
 
 Follow the [installation guide](https://docs.n8n.io/integrations/community-nodes/installation/) in the n8n community nodes documentation.
 
-In n8n, go to **Settings → Community Nodes → Install** and enter the full scoped package name:
+In self-hosted n8n, go to **Settings → Community Nodes → Install** and enter the full scoped package name:
 
 ```
 @ffhub/n8n-nodes-ffhub
@@ -25,6 +25,14 @@ Or install it manually:
 ```bash
 npm install @ffhub/n8n-nodes-ffhub
 ```
+
+## Run your first workflow
+
+1. Copy the workflow JSON from the [image and voiceover tutorial](https://ffhub.io/blog/n8n-ai-image-audio-to-video-ffmpeg) and paste it onto a self-hosted n8n canvas. The template includes sample media URLs.
+2. Create an **FFHub API** credential with your [FFHub API key](https://ffhub.io/dashboard/api-keys) and select it in both **FFHub Create Task** and **FFHub Wait for Completion**.
+3. Run the workflow. Open **Download Output MP4** to save the vertical video from its binary output. If the render fails, **Stop and Error** shows the task error.
+
+On **n8n Cloud**, use the built-in **HTTP Request** node to submit and poll FFHub tasks. The [integration guide](https://ffhub.io/docs/n8n-integration) includes the endpoints and authentication details.
 
 ## Operations
 
