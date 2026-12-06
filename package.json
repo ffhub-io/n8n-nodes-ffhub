@@ -13,6 +13,7 @@
   "homepage": "https://ffhub.io",
   "author": {
     "name": "FFHub",
+    "email": "hi@ffhub.io",
     "url": "https://ffhub.io"
   },
   "repository": {
@@ -36,8 +37,11 @@
       "dist/credentials/FFHubApi.credentials.js"
     ],
     "nodes": [
-      "dist/nodes/FFHub/FFHub.node.js"
+      "dist/nodes/FFHub/FfHub.node.js"
     ]
+  },
+  "peerDependencies": {
+    "n8n-workflow": "*"
   },
   "devDependencies": {
     "@types/node": "^20.10.0",

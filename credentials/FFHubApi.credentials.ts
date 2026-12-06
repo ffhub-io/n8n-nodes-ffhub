@@ -3,11 +3,13 @@ import type {
   ICredentialTestRequest,
   ICredentialType,
   INodeProperties,
+  Icon,
 } from 'n8n-workflow';
 
 export class FFHubApi implements ICredentialType {
   name = 'ffhubApi';
   displayName = 'FFHub API';
+  icon: Icon = 'file:../nodes/FFHub/ffhub.svg';
   documentationUrl = 'https://ffhub.io/docs/n8n-integration';
 
   properties: INodeProperties[] = [

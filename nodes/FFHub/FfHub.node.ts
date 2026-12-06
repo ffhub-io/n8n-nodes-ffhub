@@ -5,14 +5,18 @@ import type {
   INodeTypeDescription,
   IHttpRequestMethods,
   IDataObject,
+  JsonObject,
 } from 'n8n-workflow';
-import { NodeApiError } from 'n8n-workflow';
+import { NodeApiError, NodeConnectionTypes, NodeOperationError, sleep } from 'n8n-workflow';
 
 // Sent on every request so FFHub can tell this node apart from n8n's generic
 // HTTP Request node (which sends "n8n"). Bump together with package.json.
 const USER_AGENT = 'n8n-nodes-ffhub/1.0.0';
 
-export class FFHub implements INodeType {
+// Early n8n 1.x releases use 'main' but do not export NodeConnectionTypes.
+const mainConnection = NodeConnectionTypes?.Main ?? 'main';
+
+export class FfHub implements INodeType {
   description: INodeTypeDescription = {
     displayName: 'FFHub',
     name: 'ffHub',
@@ -24,8 +28,9 @@ export class FFHub implements INodeType {
     defaults: {
       name: 'FFHub',
     },
-    inputs: ['main'],
-    outputs: ['main'],
+    usableAsTool: true,
+    inputs: [mainConnection],
+    outputs: [mainConnection],
     credentials: [
       {
         name: 'ffhubApi',
@@ -175,10 +180,10 @@ export class FFHub implements INodeType {
             type: 'options',
             options: [
               { name: 'All', value: '' },
+              { name: 'Failed', value: 'failed' },
               { name: 'Pending', value: 'pending' },
               { name: 'Running', value: 'running' },
               { name: 'Succeeded', value: 'succeeded' },
-              { name: 'Failed', value: 'failed' },
             ],
             default: '',
             description: 'Filter by task status',
@@ -187,8 +192,9 @@ export class FFHub implements INodeType {
             displayName: 'Limit',
             name: 'limit',
             type: 'number',
-            default: 20,
-            description: 'Maximum number of tasks to return',
+            typeOptions: { minValue: 1, maxValue: 100 },
+            default: 50,
+            description: 'Max number of results to return',
           },
           {
             displayName: 'Offset',
@@ -288,7 +294,7 @@ export class FFHub implements INodeType {
             }
 
             // 等待后重试
-            await new Promise((resolve) => setTimeout(resolve, pollingInterval * 1000));
+            await sleep(pollingInterval * 1000);
           }
         } else if (operation === 'listTasks') {
           // 获取任务列表
@@ -316,13 +322,15 @@ export class FFHub implements INodeType {
           );
         }
 
-        returnData.push({ json: responseData });
+        returnData.push({ json: responseData, pairedItem: { item: i } });
       } catch (error) {
         if (this.continueOnFail()) {
-          returnData.push({ json: { error: (error as Error).message } });
+          returnData.push({ json: { error: (error as Error).message }, pairedItem: { item: i } });
           continue;
         }
-        throw error;
+        throw error instanceof NodeApiError || error instanceof NodeOperationError
+          ? error
+          : new NodeApiError(this.getNode(), error as JsonObject, { itemIndex: i });
       }
     }
 
