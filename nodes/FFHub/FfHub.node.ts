@@ -1,6 +1,7 @@
 import type {
   IExecuteFunctions,
   INodeExecutionData,
+  INodeProperties,
   INodeType,
   INodeTypeDescription,
   IHttpRequestMethods,
@@ -11,7 +12,55 @@ import { NodeApiError, NodeConnectionTypes, NodeOperationError, sleep } from 'n8
 
 // Sent on every request so FFHub can tell this node apart from n8n's generic
 // HTTP Request node (which sends "n8n"). Bump together with package.json.
-const USER_AGENT = 'n8n-nodes-ffhub/1.0.0';
+const USER_AGENT = 'n8n-nodes-ffhub/1.1.0';
+
+const PAGE_SIZE = 100;
+const API_DEFAULT_LIMIT = 20;
+const DEFAULT_INTERVAL = 5;
+const DEFAULT_TIMEOUT = 600;
+const MAX_TIMEOUT = 3600;
+
+const listFilters = {
+  displayName: 'Filters',
+  name: 'filters',
+  type: 'collection',
+  placeholder: 'Add Filter',
+  default: {},
+} as const;
+
+const statusFilter: INodeProperties = {
+  displayName: 'Status',
+  name: 'status',
+  type: 'options',
+  options: [
+    { name: 'All', value: '' },
+    { name: 'Failed', value: 'failed' },
+    { name: 'Pending', value: 'pending' },
+    { name: 'Running', value: 'running' },
+    { name: 'Succeeded', value: 'succeeded' },
+  ],
+  default: '',
+  description: 'Filter by task status',
+};
+
+const waitFields: INodeProperties[] = [
+  {
+    displayName: 'Polling Interval (Seconds)',
+    name: 'pollingInterval',
+    type: 'number',
+    typeOptions: { minValue: 1 },
+    default: DEFAULT_INTERVAL,
+    description: 'How often to check task status',
+  },
+  {
+    displayName: 'Timeout (Seconds)',
+    name: 'timeout',
+    type: 'number',
+    typeOptions: { minValue: 1, maxValue: MAX_TIMEOUT },
+    default: DEFAULT_TIMEOUT,
+    description: 'Maximum time to wait for task completion',
+  },
+];
 
 // Early n8n 1.x releases use 'main' but do not export NodeConnectionTypes.
 const mainConnection = NodeConnectionTypes?.Main ?? 'main';
@@ -22,7 +71,7 @@ export class FfHub implements INodeType {
     name: 'ffHub',
     icon: 'file:ffhub.svg',
     group: ['transform'],
-    version: 1,
+    version: [1, 2],
     subtitle: '={{$parameter["operation"]}}',
     description: 'FFHub - Cloud FFmpeg transcoding service',
     defaults: {
@@ -136,63 +185,55 @@ export class FfHub implements INodeType {
       },
 
       // ========== Wait for Completion 参数 ==========
+      ...waitFields.map((field) => ({
+        ...field,
+        displayOptions: { show: { operation: ['waitForCompletion'], '@version': [1] } },
+      })),
       {
-        displayName: 'Polling Interval (Seconds)',
-        name: 'pollingInterval',
-        type: 'number',
-        default: 5,
-        displayOptions: {
-          show: {
-            operation: ['waitForCompletion'],
-          },
-        },
-        description: 'How often to check task status',
-      },
-      {
-        displayName: 'Timeout (Seconds)',
-        name: 'timeout',
-        type: 'number',
-        default: 600,
-        displayOptions: {
-          show: {
-            operation: ['waitForCompletion'],
-          },
-        },
-        description: 'Maximum time to wait for task completion (0 = no limit)',
+        displayName: 'Options',
+        name: 'options',
+        type: 'collection',
+        placeholder: 'Add Option',
+        default: {},
+        displayOptions: { show: { operation: ['waitForCompletion'], '@version': [2] } },
+        options: waitFields,
       },
 
       // ========== List Tasks 参数 ==========
       {
-        displayName: 'Filters',
-        name: 'filters',
-        type: 'collection',
-        placeholder: 'Add Filter',
-        default: {},
+        displayName: 'Return All',
+        name: 'returnAll',
+        type: 'boolean',
+        default: false,
+        displayOptions: { show: { operation: ['listTasks'], '@version': [2] } },
+        description: 'Whether to return all results or only up to a given limit',
+      },
+      {
+        displayName: 'Limit',
+        name: 'limit',
+        type: 'number',
+        typeOptions: { minValue: 1 },
+        default: 50,
         displayOptions: {
-          show: {
-            operation: ['listTasks'],
-          },
+          show: { operation: ['listTasks'], '@version': [2], returnAll: [false] },
         },
+        description: 'Max number of results to return',
+      },
+      {
+        ...listFilters,
+        displayOptions: { show: { operation: ['listTasks'], '@version': [2] } },
+        options: [statusFilter],
+      },
+      {
+        ...listFilters,
+        displayOptions: { show: { operation: ['listTasks'], '@version': [1] } },
         options: [
-          {
-            displayName: 'Status',
-            name: 'status',
-            type: 'options',
-            options: [
-              { name: 'All', value: '' },
-              { name: 'Failed', value: 'failed' },
-              { name: 'Pending', value: 'pending' },
-              { name: 'Running', value: 'running' },
-              { name: 'Succeeded', value: 'succeeded' },
-            ],
-            default: '',
-            description: 'Filter by task status',
-          },
+          statusFilter,
           {
             displayName: 'Limit',
             name: 'limit',
             type: 'number',
-            typeOptions: { minValue: 1, maxValue: 100 },
+            typeOptions: { minValue: 1, maxValue: PAGE_SIZE },
             default: 50,
             description: 'Max number of results to return',
           },
@@ -213,6 +254,7 @@ export class FfHub implements INodeType {
     const returnData: INodeExecutionData[] = [];
     const credentials = await this.getCredentials('ffhubApi');
     const baseUrl = credentials.baseUrl as string;
+    const isV1 = this.getNode().typeVersion === 1;
 
     for (let i = 0; i < items.length; i++) {
       try {
@@ -259,13 +301,26 @@ export class FfHub implements INodeType {
         } else if (operation === 'waitForCompletion') {
           // 等待任务完成
           const taskId = this.getNodeParameter('taskId', i) as string;
-          const pollingInterval = this.getNodeParameter('pollingInterval', i) as number;
-          const timeout = this.getNodeParameter('timeout', i) as number;
+          const options = isV1
+            ? {
+                pollingInterval: this.getNodeParameter('pollingInterval', i) as number,
+                timeout: this.getNodeParameter('timeout', i) as number,
+              }
+            : (this.getNodeParameter('options', i, {}) as { pollingInterval?: number; timeout?: number });
+          const { pollingInterval = DEFAULT_INTERVAL, timeout = DEFAULT_TIMEOUT } = options;
+          if (!Number.isFinite(pollingInterval) || pollingInterval < 1) {
+            throw new NodeOperationError(this.getNode(), 'Polling Interval must be at least 1 second', { itemIndex: i });
+          }
+          if (!Number.isFinite(timeout) || timeout < 1 || timeout > MAX_TIMEOUT) {
+            throw new NodeOperationError(this.getNode(), `Timeout must be between 1 and ${MAX_TIMEOUT} seconds`, { itemIndex: i });
+          }
 
-          const startTime = Date.now();
-          const timeoutMs = timeout * 1000;
-
+          const deadline = Date.now() + timeout * 1000;
           while (true) {
+            const remaining = deadline - Date.now();
+            if (remaining <= 0) {
+              throw new NodeOperationError(this.getNode(), `Task did not complete within ${timeout} seconds`, { itemIndex: i });
+            }
             responseData = await this.helpers.httpRequestWithAuthentication.call(
               this,
               'ffhubApi',
@@ -273,6 +328,7 @@ export class FfHub implements INodeType {
                 method: 'GET' as IHttpRequestMethods,
                 url: `${baseUrl}/tasks/${taskId}`,
                 headers: { 'User-Agent': USER_AGENT },
+                timeout: remaining,
                 json: true,
               },
             );
@@ -285,16 +341,7 @@ export class FfHub implements INodeType {
               break;
             }
 
-            // 检查超时
-            if (timeout > 0 && Date.now() - startTime > timeoutMs) {
-              throw new NodeApiError(this.getNode(), {
-                message: `Task did not complete within ${timeout} seconds`,
-                description: `Current status: ${status}`,
-              });
-            }
-
-            // 等待后重试
-            await sleep(pollingInterval * 1000);
+            await sleep(Math.min(pollingInterval * 1000, Math.max(0, deadline - Date.now())));
           }
         } else if (operation === 'listTasks') {
           // 获取任务列表
@@ -304,22 +351,35 @@ export class FfHub implements INodeType {
             offset?: number;
           };
 
-          const queryParams: Record<string, string | number> = {};
-          if (filters.status) queryParams.status = filters.status;
-          if (filters.limit) queryParams.limit = filters.limit;
-          if (filters.offset) queryParams.offset = filters.offset;
+          const returnAll = !isV1 && (this.getNodeParameter('returnAll', i) as boolean);
+          let limit = filters.limit ?? API_DEFAULT_LIMIT;
+          if (!isV1 && !returnAll) {
+            limit = this.getNodeParameter('limit', i) as number;
+          }
+          if (!returnAll && (!Number.isSafeInteger(limit) || limit < 1)) {
+            throw new NodeOperationError(this.getNode(), 'Limit must be a positive integer', { itemIndex: i });
+          }
 
-          responseData = await this.helpers.httpRequestWithAuthentication.call(
-            this,
-            'ffhubApi',
-            {
-              method: 'GET' as IHttpRequestMethods,
-              url: `${baseUrl}/tasks`,
-              qs: queryParams,
-              headers: { 'User-Agent': USER_AGENT },
-              json: true,
-            },
-          );
+          const tasks: IDataObject[] = [];
+          let offset = isV1 ? filters.offset ?? 0 : 0;
+          let total: number;
+          do {
+            const pageSize = returnAll ? PAGE_SIZE : Math.min(PAGE_SIZE, limit - tasks.length);
+            const page: { tasks: IDataObject[]; total: number } = await this.helpers.httpRequestWithAuthentication.call(
+              this, 'ffhubApi', {
+                method: 'GET',
+                url: `${baseUrl}/tasks`,
+                qs: { limit: pageSize, offset, ...(filters.status ? { status: filters.status } : {}) },
+                headers: { 'User-Agent': USER_AGENT },
+                json: true,
+              },
+            );
+            tasks.push(...page.tasks);
+            total = page.total;
+            offset += page.tasks.length;
+            if (page.tasks.length === 0 || offset >= total) break;
+          } while (returnAll || tasks.length < limit);
+          responseData = { tasks, total };
         }
 
         returnData.push({ json: responseData, pairedItem: { item: i } });

@@ -45,6 +45,12 @@ This node supports the following operations:
 | **List Tasks** | List all your tasks with optional filters |
 | **Wait for Completion** | Poll until a task completes or fails |
 
+**List Tasks** returns up to 50 tasks by default. Set **Limit** to request more, or enable **Return All** to fetch every page. **Filters → Status** applies to every page. The output contains the matching count in `total` and the selected tasks in `tasks`.
+
+**Wait for Completion** checks every 5 seconds and times out after 600 seconds by default. Under **Options**, you can set the polling interval to at least 1 second and the timeout to 1–3600 seconds. A timeout stops the workflow from waiting. The FFHub task can still finish.
+
+Package 1.1.0 adds node version 2. Saved version 1 nodes keep their list filters and top-level wait settings. If a saved workflow uses a timeout of 0 for unlimited waiting, set a timeout of 1–3600 seconds before running it.
+
 ### Create Task Options
 
 **Create Task** has an **Options** collection (click *Add Option*) with two entries:

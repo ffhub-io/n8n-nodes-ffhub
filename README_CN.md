@@ -43,6 +43,12 @@ npm install @ffhub/n8n-nodes-ffhub
 | **List Tasks** | 列出所有任务，支持筛选 |
 | **Wait for Completion** | 轮询等待任务完成或失败 |
 
+**List Tasks** 默认返回最多 50 个任务。可以调大 **Limit**，也可以打开 **Return All** 取回全部分页。**Filters → Status** 对每一页生效。输出中的 `total` 是符合条件的总数，`tasks` 是这次取回的任务。
+
+**Wait for Completion** 默认每 5 秒查询一次，最多等待 600 秒。在 **Options** 里可以设置轮询间隔（至少 1 秒）和超时（1–3600 秒）。超时会结束工作流的等待，FFHub 上的任务仍可继续运行。
+
+从 npm 包 1.1.0 起，新添加的节点使用版本 2。已有版本 1 节点继续读取原来的列表筛选和等待参数。如果旧工作流将超时设为 0 表示无限等待，请在运行前改为 1–3600 秒。
+
 ### Create Task 的 Options
 
 **Create Task** 下有一个 **Options** 折叠项（点 *Add Option* 展开），包含两个选项：
